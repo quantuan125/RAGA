@@ -1,12 +1,10 @@
 import streamlit as st
-import chromadb
-from chromadb import Settings
 from dotenv import load_dotenv
 from UI.css import apply_css
 #from utility.sessionstate import Init
 import extra_streamlit_components as stx
-from UI.display_raga import load_document_ui, process_document_ui, write_document_ui
-from utility.utils_raga import load_docs_from_jsonl
+from UI.gh_ui import load_document_ui, process_document_ui, write_document_ui
+from utility.gh_utility_json import load_docs_from_jsonl
 
 
 

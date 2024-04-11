@@ -4,7 +4,7 @@ from chromadb.config import Settings
 from langchain.vectorstores.chroma import Chroma
 from langchain.vectorstores.redis import Redis
 from langchain.schema import Document
-from langchain_community.embeddings import OpenAIEmbeddings
+from langchain_community.embeddings.openai import OpenAIEmbeddings
 import uuid
 
 class LangchainVectorstore:
@@ -12,15 +12,7 @@ class LangchainVectorstore:
         self.documents = documents
         self.collection_name = collection_name
         #settings=Settings(chroma_api_impl="chromadb.api.segment.SegmentAPI")
-        self.chroma_client = chromadb.HttpClient(
-            host="localhost",
-            port="8000",
-            # Optional: Adjust settings as necessary. Example shown for reference
-            settings=Settings(
-                anonymized_telemetry=False,
-                allow_reset=True,
-            )
-        )
+        self.chroma_client = chromadb.PersistentClient(path=db_path)
         self.document_embedder = document_embedder or OpenAIEmbeddings(model="text-embedding-3-small")
 
     def get_existing_collections(self):

@@ -4,9 +4,6 @@ from RAG.ingestion.loading import LangchainDocumentLoader
 from RAG.ingestion.processing import LangchainDocumentSplitter, LangchainDocumentIndexer, LangchainDocumentProcessor
 from RAG.ingestion.writing import LangchainVectorstore
 
-
-
-
 class Ingestion:
     def __init__(self, documents=[], file_name=None):
         self.documents = documents

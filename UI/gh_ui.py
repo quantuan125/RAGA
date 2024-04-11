@@ -3,9 +3,9 @@ import tempfile
 import base64
 import os
 import pandas as pd
-from RAG.ingestion.writing import LangchainVectorstore
-from RAG.ingestion_raga import Ingestion
-from utility.utils_raga import save_docs_to_jsonl, load_docs_from_jsonl
+# from RAG.ingestion.writing import LangchainVectorstore
+from RAG.gh_ingestion_pipeline import Ingestion
+from utility.gh_utility_json import save_docs_to_jsonl, load_docs_from_jsonl
 
 @st.cache_data
 def display_loaded_document(document_file):
