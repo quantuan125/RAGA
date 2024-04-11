@@ -113,7 +113,7 @@ class QueryConstructor:
             'structured_query': structured_query,
             'constructor_prompt': formatted_constructor_prompt_html
         }
-        return qc_result
+        return structured_query
 
     def generate_metadata_descriptions(self, field_name, header_info_list):
         header_info_tuple = [(h[0], h[1]) for h in header_info_list]
@@ -245,16 +245,16 @@ class QueryConstructor:
 
         st.session_state.query_constructor = sql_query_chain
 
-        sql_query_response = sql_query_chain.invoke(prompt_input)
+        sql_query = sql_query_chain.invoke(prompt_input)
 
-        st.session_state.sql_query = sql_query_response
+        st.session_state.sql_query = sql_query
 
         sql_query_result = {
-            'structured_query': sql_query_response,
+            'structured_query': sql_query,
             'constructor_prompt': formatted_sql_constructor_prompt
         }
 
-        return sql_query_result
+        return sql_query
 
     def sql_semantic_query_constructor(self, question):
         template = """You are a Postgres expert. Given an input question, you must create a syntactically correct Postgres query to run.
@@ -284,8 +284,8 @@ class QueryConstructor:
         {schema}
 
         EXAMPLE 1:
-        Question: Which are the 10 rock songs with titles about deep feeling of loneliness?
-        SQLQuery: SELECT "Track"."Name" FROM "Track" JOIN "Genre" ON "Track"."GenreId" = "Genre"."GenreId" WHERE "Genre"."Name" = \'Rock\' ORDER BY "Track"."embeddings" <-> \'[dispair]\' LIMIT 10
+        Question: Which are the 10 rock songs with titles about deep feeling of dispair?
+        SQLQuery: SELECT "Track"."Name" FROM "Track" JOIN "Genre" ON "Track"."GenreId" = "Genre"."GenreId" WHERE "Genre"."Name" = \'Rock\' ORDER BY "Track"."embeddings" <-> \'[despair]\' LIMIT 10
 
         EXAMPLE 2:
         Question: I need the 6 albums with shortest title, as long as they contain songs which are in the 20 saddest song list.

@@ -156,21 +156,38 @@ class Retrieval_Pipeline:
     @staticmethod
     def retrieval_pipeline(question, query_transformation, query_construction, vector_search, post_processing, prompting):
         pipeline_results = {}
+        
+        # Determine whether to use query transformation or construction
+        if query_transformation and not query_construction:
+            processed_question = query_transformation(question)
+            pipeline_results['query_transformation'] = processed_question
+            pipeline_results['query_construction'] = None
 
-        # If a query transformation method is provided, use it to transform the question
-        if query_transformation:
-            transformed_questions = query_transformation(question)
+        elif query_construction and not query_transformation:
+            processed_question = query_construction(question)
+            pipeline_results['query_construction'] = processed_question
+            pipeline_results['query_transformation'] = None
+
         else:
-            transformed_questions = question  # If none, just use the original question
-        pipeline_results['query_transformation'] = transformed_questions
+            # Case when neither or both are selected, default to original question
+            processed_question = question
+            pipeline_results['query_transformation'] = None
+            pipeline_results['query_construction'] = None
 
-        if query_construction:
-            constructed_results = query_construction(question)
-            pipeline_results['query_construction'] = constructed_results
+        # # If a query transformation method is provided, use it to transform the question
+        # if query_transformation:
+        #     transformed_questions = query_transformation(question)
+        # else:
+        #     transformed_questions = question  # If none, just use the original question
+        # pipeline_results['query_transformation'] = transformed_questions
+
+        # if query_construction:
+        #     constructed_results = query_construction(question)
+        #     pipeline_results['query_construction'] = constructed_results
 
         # Vector search with the transformed questions
         if vector_search:
-            retrieval_results = vector_search(transformed_questions)
+            retrieval_results = vector_search(processed_question)
 
             if not retrieval_results:
                 st.warning("No retrieval results found.")

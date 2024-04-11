@@ -1,6 +1,6 @@
 import chromadb
 from chromadb.config import Settings
-from langchain.embeddings import OpenAIEmbeddings
+from langchain_community.embeddings import OpenAIEmbeddings
 from langchain.vectorstores.chroma import Chroma
 import streamlit as st
 from utility.authy import Login
@@ -62,6 +62,38 @@ class ClientDB:
     def reset_client(self):
         self.client.reset()
 
+    def load_collection_vs(self, collection_name):
+        embeddings = OpenAIEmbeddings()
+        collection_vs = Chroma(collection_name=collection_name, embedding_function=embeddings, client=self.client)
+        return collection_vs
+        #st.write(st.session_state.vector_store)
 
 
+class ChromaDB:
+    def __init__(self, collection_name, port="8000", load_vector_store=True):
+        self.collection_name = collection_name
+        self.load_vector_store = load_vector_store
+        
+        # Set up the Chroma HTTP client with the specified port and default localhost
+        self.client = chromadb.HttpClient(
+            host="localhost",
+            port=port,
+            # Optional: Adjust settings as necessary. Example shown for reference
+            settings=Settings(
+                chroma_client_auth_provider="chromadb.auth.basic.BasicAuthClientProvider",
+                chroma_client_auth_credentials="your_credentials",  # Update as necessary
+                allow_reset=True
+            )
+        )
+
+        # Optionally, load the vector store immediately upon initialization
+        if self.load_vector_store and self.collection_name:
+            self.vector_store = self.load_vector_store_method()
+
+    
+    def load_vector_store(self):
+        embeddings = OpenAIEmbeddings()
+        self.vector_store = Chroma(collection_name=self.collection_name, embedding_function=embeddings, client=self.client)
+        st.session_state.vector_store = self.vector_store
+        #st.write(st.session_state.vector_store)
     
