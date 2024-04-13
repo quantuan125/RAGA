@@ -1,3 +1,4 @@
+import os
 import streamlit as st
 import chromadb
 from chromadb.config import Settings
@@ -6,8 +7,11 @@ from langchain.vectorstores.redis import Redis
 from langchain.schema import Document
 from langchain_community.embeddings.openai import OpenAIEmbeddings
 import uuid
+from llama_index.core import VectorStoreIndex
+from langchain.vectorstores.pinecone import Pinecone
+from pinecone import Pinecone as PineconeClient
 
-class LangchainVectorstore:
+class ChromaDB:
     def __init__(self, documents, collection_name=str, document_embedder=None, db_path="db/chroma"):
         self.documents = documents
         self.collection_name = collection_name
@@ -105,3 +109,35 @@ class LangchainVectorstore:
             self.add_documents_to_database()
         else:
             self.add_documents_to_collection()
+
+
+class PineconeDB:
+    def __init__(self, documents, collection_name=str, document_embedder=None, index_name="ghost-raga"):
+        self.documents = documents
+        self.index_name = index_name
+        self.collection_name = collection_name
+        self.client = PineconeClient(api_key=os.getenv("PINECONE_API_KEY"))
+        self.document_embedder = document_embedder or OpenAIEmbeddings(model="text-embedding-3-small")
+
+    def get_existing_collections(self):
+        collections = self.client.list_indexes()
+        sorted_collections = sorted([col.name for col in collections])
+        return sorted_collections
+    
+    def get_pinecone_index(self):
+        vectorstore = Pinecone.from_existing_index(
+            index_name=self.index_name, 
+            embedding=self.document_embedder,
+            namespace=self.collection_name
+            )
+        
+        return vectorstore
+    
+    def write_documents(self):
+        Pinecone.from_documents(
+            documents=self.documents,
+            embedding=self.document_embedder,
+            index_name=self.index_name,
+            namespace=self.collection_name,
+        )
+

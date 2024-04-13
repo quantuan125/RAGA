@@ -6,6 +6,7 @@ import pandas as pd
 # from RAG.ingestion.writing import LangchainVectorstore
 from RAG.gh_ingestion_pipeline import Ingestion
 from utility.gh_utility_json import save_docs_to_jsonl, load_docs_from_jsonl
+from RAG.ingestion.writing import ChromaDB, PineconeDB
 
 @st.cache_data
 def display_loaded_document(document_file):
@@ -52,33 +53,12 @@ def handle_step_change():
 
 
 def load_document_ui():
-    load_existing_documents = st.checkbox("Load Existing Documents")
+    load_from_web = st.toggle("Load from Web URL", key="load_from_web_toggle")
 
-    if load_existing_documents:
-        directory = "documents"
-        file_list = [f[:-6] for f in os.listdir(directory) if f.endswith(".jsonl")]
-        
-        # Display the selectbox for choosing the existing file
-        selected_file = st.selectbox("Select Existing File", file_list, key="existing_file_selectbox")
-        
-        if st.button("Load Existing File", key="load_existing_file"):
-            if selected_file:
-                # Load the existing documents from the selected file
-                loaded_documents = load_docs_from_jsonl(selected_file, directory)
-                ingested_doc = Ingestion(documents=loaded_documents, file_name=selected_file)
-                st.session_state['display_loaded_documents'] = loaded_documents
-                st.session_state['ingestion_object'] = ingested_doc
-                st.session_state['document_loaded'] = True
-                st.success("Successfully loaded document")
-            else:
-                st.error("Please select an existing file.")
-    
-    else:
-        document_file = st.file_uploader("Upload File Here", type=['md', 'csv', 'xlsx', 'xls', 'pdf', 'docx'])
-
-        options=['file_name', 'file_extension']
-
-        default_selections = ['file_name', 'file_extension']
+    if load_from_web:
+        url_input = st.text_input("Enter the URL")
+        options=['url']
+        default_selections = ['url']
 
         # Display metadata keys for selection
         selected_metadata_keys = st.multiselect(
@@ -88,20 +68,68 @@ def load_document_ui():
             key='metadata_key_selection'
         )
 
-        if st.button("Load Documents", key="load_documents"):
-            if document_file:
-                st.session_state['ingested_documents'] = None
-                ingested_doc = Ingestion.from_loading(
-                    file_name=document_file.name,
-                    file_content=document_file.getvalue(),
-                    selected_raw_metadata=selected_metadata_keys
-                )
+        if st.button("Load from Web", key="load_from_web"):
+            if url_input:
+                urls = [url.strip() for url in url_input.split(", ")]
+                st.session_state['ingested_documents'] = []
+                ingested_doc = Ingestion.load_from_web(urls, selected_metadata_keys)
                 st.session_state['display_loaded_documents'] = ingested_doc.documents
                 st.session_state['ingestion_object'] = ingested_doc
                 st.session_state['document_loaded'] = True
-                st.success("Successfully loaded document")
+                st.success(f"Successfully loaded content from {len(urls)} URLs")
             else:
-                st.error("Please upload a document.")
+                st.error("Please enter at least one valid URL.")
+
+    else: 
+
+        load_existing_documents = st.checkbox("Load Existing Documents")
+
+        if load_existing_documents:
+            directory = "documents"
+            file_list = [f[:-6] for f in os.listdir(directory) if f.endswith(".jsonl")]
+            
+            # Display the selectbox for choosing the existing file
+            selected_file = st.selectbox("Select Existing File", file_list, key="existing_file_selectbox")
+            
+            if st.button("Load Existing File", key="load_existing_file"):
+                if selected_file:
+                    # Load the existing documents from the selected file
+                    loaded_documents = load_docs_from_jsonl(selected_file, directory)
+                    ingested_doc = Ingestion(documents=loaded_documents, file_name=selected_file)
+                    st.session_state['display_loaded_documents'] = loaded_documents
+                    st.session_state['ingestion_object'] = ingested_doc
+                    st.session_state['document_loaded'] = True
+                    st.success("Successfully loaded document")
+                else:
+                    st.error("Please select an existing file.")
+
+        else:
+            document_file = st.file_uploader("Upload File Here", type=['md', 'csv', 'xlsx', 'xls', 'pdf', 'docx'])
+            options=['file_name', 'file_extension']
+            default_selections = ['file_name', 'file_extension']
+
+            # Display metadata keys for selection
+            selected_metadata_keys = st.multiselect(
+                "Select metadata keys to include:",
+                options=options,
+                default=default_selections,
+                key='metadata_key_selection'
+            )
+
+            if st.button("Load Documents", key="load_documents"):
+                if document_file:
+                    st.session_state['ingested_documents'] = None
+                    ingested_doc = Ingestion.load_from_docs(
+                        file_name=document_file.name,
+                        file_content=document_file.getvalue(),
+                        selected_raw_metadata=selected_metadata_keys
+                    )
+                    st.session_state['display_loaded_documents'] = ingested_doc.documents
+                    st.session_state['ingestion_object'] = ingested_doc
+                    st.session_state['document_loaded'] = True
+                    st.success("Successfully loaded document")
+                else:
+                    st.error("Please upload a document.")
 
     
     if st.session_state.get('document_loaded', False):
@@ -133,11 +161,11 @@ def load_document_ui():
                 content = getattr(doc, 'page_content', getattr(doc, 'text', ''))
                 html_content = doc.metadata.get('html', '')
                 st.subheader(f"Document {i}:")
-                st.write(content)
+                #st.write(content)
                 #st.code(content, language="markdown")
-                # edited_content = st.text_area(f"Edit Document {i}", value=content, height=1000)
-                # doc.page_content = edited_content
-                # st.code(edited_content, language="markdown")
+                edited_content = st.text_area(f"Edit Document {i}", value=content, height=1000)
+                doc.page_content = edited_content
+                st.code(edited_content, language="markdown")
                 #st.markdown(html_content, unsafe_allow_html=True)
 
         if st.button("Save Loaded Document", key="saved_loaded_documents"):
@@ -238,8 +266,10 @@ def process_document_ui():
 
         st.session_state['display_processing_documents'] = processed_documents
         st.write(st.session_state.get('display_processing_documents', None))
+        
         for doc in processed_documents:
-            st.code(doc.page_content, language="markdown")
+            content = getattr(doc, 'page_content', getattr(doc, 'text', ''))
+            st.code(content, language="markdown")
 
         if st.button("Save Split Document", key='split_document'):
             # Initialize the document splitter with the loaded document
@@ -258,8 +288,20 @@ def write_document_ui():
         ingested_documents = st.session_state['ingested_documents'] 
         st.write("Previous Docs", ingested_documents)
 
-        vectorstore = LangchainVectorstore(documents=[], collection_name="")
-        existing_collections = vectorstore.get_existing_collections()
+        # Select the database type
+        database_types = ["chroma", "pinecone"]
+        selected_database_type = st.selectbox("Select a database type", database_types)
+
+        if selected_database_type == "chroma":
+            vectorstore = ChromaDB(documents=[], collection_name="")
+            existing_collections = vectorstore.get_existing_collections()
+        elif selected_database_type == "pinecone":
+            vectorstore = PineconeDB(documents=[], collection_name="")
+            existing_collections = vectorstore.get_existing_collections()
+            st.write(vectorstore)
+            st.write(existing_collections)
+        else:
+            raise ValueError(f"Unsupported database type: {selected_database_type}")
 
         # Select or create a collection name
         selected_collection = st.selectbox("Select a collection", existing_collections, placeholder="Choose a collection")
@@ -277,7 +319,7 @@ def write_document_ui():
         if st.button("Write Document to Database", key='write_document'):
             # Perform metadata customization
             if collection_name:
-                Ingestion.from_writing(ingested_documents, collection_name, document_embedder)
+                Ingestion.from_writing(ingested_documents, selected_database_type, collection_name, document_embedder)
                 st.success("Save documents successfully.")
             else:
                 st.warning("Please enter a collection name.")

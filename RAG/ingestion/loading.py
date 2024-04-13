@@ -1,58 +1,37 @@
 import tempfile
 import os
-import json
 import pandas as pd
 import csv
 import docx
 from langchain_community.document_loaders.text import TextLoader
 from langchain_community.document_loaders.csv_loader import CSVLoader
-from langchain_community.document_loaders import PyMuPDFLoader
+from langchain_community.document_loaders.pdf import PyMuPDFLoader
 from llama_parse import LlamaParse
-from typing import List, Optional
-from langchain.schema import Document
 from unstructured.partition.api import partition_via_api
 from unstructured.documents.elements import Table, Text
 from pydantic import BaseModel
-from llmsherpa.readers import LayoutPDFReader
-from llmsherpa.readers import Document as LSDocument
-from langchain_community.document_loaders import UnstructuredWordDocumentLoader, Docx2txtLoader
+from langchain_community.document_loaders.word_document import UnstructuredWordDocumentLoader, Docx2txtLoader
 from llama_index.core.readers import SimpleDirectoryReader
 from llama_index.readers.file.docs.base import DocxReader
+from RAG.ingestion.custom.gh_custom_loader import CustomLayoutPDFReader, CustomMainContentExtractorReader
+from langchain.schema import Document as LCDocument
 #from unstructured.partition.docx import partition_docx
 
 
-class CustomLayoutPDFReader(LayoutPDFReader):
-    def read_pdf(self, path_or_url, contents=None):
-        """
-        Enhanced read_pdf to ensure compatibility with both absolute and relative file paths.
-        """
-        if contents is not None:
-            pdf_file = (os.path.basename(path_or_url), contents, 'application/pdf')
-        else:
-            if os.path.isfile(path_or_url):
-                # It's a valid file path, handle it directly
-                file_name = os.path.basename(path_or_url)
-                with open(path_or_url, "rb") as f:
-                    file_data = f.read()
-                    pdf_file = (file_name, file_data, 'application/pdf')
-            else:
-                # Assume it's a URL and try to download the PDF
-                pdf_file = self._download_pdf(path_or_url)
-        
-        # This part remains unchanged, as it handles the PDF parsing
-        parser_response = self._parse_pdf(pdf_file)
-        response_json = json.loads(parser_response.data.decode("utf-8"))
-        blocks = response_json['return_dict']['result']['blocks']
-        # Assuming Document is a class from llmsherpa or defined elsewhere in your code
-        return LSDocument(blocks)
+class WebLoader:
+    def __init__(self, url):
+        self.url = url
 
+    def load_with_llamaindex(self):
+        loader = CustomMainContentExtractorReader(text_format="markdown")
+        documents = loader.load_data_default(self.url)
+        return documents
 
-class LangchainDocumentLoader:
-    def __init__(self, file_name: str, file_content: bytes, selected_raw_metadata=[]):
+class DocumentLoader:
+    def __init__(self, file_name: str, file_content: bytes):
         self.file_name = file_name
         self.file_content = file_content
         self.file_extension = os.path.splitext(file_name)[1].lower()
-        self.selected_raw_metadata = selected_raw_metadata
 
     def load_markdown(self, file_path):
         loader = TextLoader(file_path)  # Assuming TextLoader can handle markdown files directly
@@ -76,12 +55,12 @@ class LangchainDocumentLoader:
         return documents
     
     def load_pdf_llama_parse(self, file_path):
-        parsing_instruction = """
-        The provided document is a semi-structured pdf. 
-        Sections that contains an integer such as "6" or subsection "6.1" must be parsed with corresponding level of markdown headers. 
-        Example:
-        - "6.
-        """
+        # parsing_instruction = """
+        # The provided document is a semi-structured pdf. 
+        # Sections that contains an integer such as "6" or subsection "6.1" must be parsed with corresponding level of markdown headers. 
+        # Example:
+        # - "6.
+        # """
         parsing_instruction=""
         parser = LlamaParse(result_type="markdown", parsing_instruction=parsing_instruction)
         llamaindex_documents = parser.load_data(file_path)
@@ -120,7 +99,7 @@ class LangchainDocumentLoader:
 
             element_metadata["element_type"] = element_type
 
-            document = Document(
+            document = LCDocument(
                 page_content=element_text,
                 metadata=element_metadata,
             )
@@ -144,7 +123,7 @@ class LangchainDocumentLoader:
                 "type": "section",
                 "html": section.to_html(include_children=True, recurse=True)
             }
-            document = Document(
+            document = LCDocument(
                 page_content=section_text,
                 metadata=section_metadata
             )
@@ -156,7 +135,7 @@ class LangchainDocumentLoader:
                 "type": "table",
                 "html": table.to_html(include_children=True, recurse=True)
             }
-            document = Document(
+            document = LCDocument(
                 page_content=table_text,
                 metadata=table_metadata
             )
@@ -169,7 +148,6 @@ class LangchainDocumentLoader:
 
     def remove_headers_and_footers():
         pass
-
     
     def load_docx_langchain(self, file_path):
         loader = Docx2txtLoader(file_path)
@@ -214,7 +192,7 @@ class LangchainDocumentLoader:
 
             element_metadata["element_type"] = element_type
 
-            document = Document(
+            document = LCDocument(
                 page_content=element_text,
                 metadata=element_metadata,
             )
@@ -224,11 +202,5 @@ class LangchainDocumentLoader:
 
 
     
-    def add_metadata_to_documents(self, documents):
-        for doc in documents:
-            if 'file_name' in self.selected_raw_metadata:
-                doc.metadata['file_name'] = self.file_name
-            if 'file_extension' in self.selected_raw_metadata:
-                doc.metadata['file_extension'] = self.file_extension
-        return documents
+
     

@@ -3,7 +3,7 @@ import streamlit as st
 from collections import defaultdict
 from dotenv import load_dotenv
 from UI.css import apply_css
-from RAG.ingestion.writing import LangchainVectorstore
+from RAG.ingestion.writing import ChromaDB, PineconeDB
 from chromadb.config import Settings
 
 def main():
@@ -12,19 +12,39 @@ def main():
     apply_css()
     st.title("Database Management 🗃️")
 
-    # Initialize Chroma client
-    vectorstore = LangchainVectorstore(documents=None)
+    database_types = ["chroma", "pinecone"]
+    selected_database_type = st.selectbox("Select a database type", database_types)
 
-    existing_collections = vectorstore.get_existing_collections()
+    if selected_database_type == "chroma":
+        vectorstore = ChromaDB(documents=[], collection_name="")
+        existing_collections = vectorstore.get_existing_collections()
 
-    if existing_collections:
-        selected_collection_name = st.selectbox("Select a collection:", existing_collections)
-    else:
-        st.write("No existing collections found.")
-        return  # Exit if no collections to display
+        if existing_collections:
+            selected_collection_name = st.selectbox("Select a collection:", existing_collections)
+        else:
+            st.write("No existing collections found.")
+            return  # Exit if no collections to display
+        
+        collection = vectorstore.chroma_client.get_collection(name=selected_collection_name)
 
-    collection = vectorstore.chroma_client.get_collection(name=selected_collection_name)
+    elif selected_database_type == "pinecone":
+        vectorstore = PineconeDB(documents=[], collection_name="")
 
+        existing_collections = vectorstore.get_existing_collections()
+
+        if existing_collections:
+            selected_collection_name = st.selectbox("Select a collection:", existing_collections)
+        else:
+            st.write("No existing collections found.")
+            return  # Exit if no collections to display
+        
+        collection = vectorstore.client.Index(name=selected_collection_name)
+        st.write(collection)
+
+        for ids in collection.list(namespace=selected_collection_name):
+            st.write(ids)
+
+    
     if collection:
         document_count = collection.count()
         st.subheader(f"Collection '{selected_collection_name}' has {document_count} documents.")

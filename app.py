@@ -6,7 +6,7 @@ apply_css()
 
 show_pages(
     [   
-        Page("pages/display.py", "Database Management", "🗃️"),
+        Page("pages/gh_display.py", "Database Management", "🗃️"),
         Page("pages/gh_files.py", "Ingestion", ""),
         Page("pages/gh_api.py", "API", ""),
     ]

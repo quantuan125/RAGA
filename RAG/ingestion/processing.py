@@ -2,31 +2,20 @@ from langchain.text_splitter import RecursiveCharacterTextSplitter, MarkdownHead
 from unstructured.cleaners.core import clean_extra_whitespace, clean_dashes, clean_bullets, clean_trailing_punctuation, clean_ordered_bullets
 from langchain_community.embeddings import HuggingFaceInferenceAPIEmbeddings, OpenAIEmbeddings
 from typing import List, Optional
-from langchain.schema import Document
+from llama_index.core.schema import Document as LlamaDocument
+from langchain.schema import Document as LCDocument
 import json
 import uuid
 import os
 import copy
+from RAG.ingestion.custom.gh_custom_splitter import CustomMarkdownHeaderTextSplitter, ExtendedDocument 
+from llama_index.core.node_parser import MarkdownNodeParser
+from utility.gh_utility_document_format import convert_to_llama_format, convert_to_langchain_format
 
-class CustomMarkdownHeaderTextSplitter(MarkdownHeaderTextSplitter):
-    def split_text(self, text: str, original_metadata: dict) -> List[Document]:
-        # Use the parent class's split_text method to split the text
-        split_documents = super().split_text(text)
-
-        # Add the original metadata to each split document
-        for doc in split_documents:
-            doc.metadata.update(original_metadata)
-
-        return split_documents
-
-class ExtendedDocument(Document):
-    """Extended Document class to include embeddings."""
-
-    embedding: Optional[List[float]] = None
-    """Optional numerical embeddings associated with the document's content."""
-
-class LangchainDocumentSplitter:
+class DocumentSplitter:
+    
     def __init__(self, documents, splitter_type, chunk_size, chunk_overlap):
+        
         # Assuming these settings could be dynamically set or passed in as parameters as needed
         self.documents = copy.deepcopy(documents)
         self.splitter_type = splitter_type
@@ -39,15 +28,15 @@ class LangchainDocumentSplitter:
 
     def split(self):
         if self.splitter_type == 'Markdown Header Splitter':
-            return self.markdown_header_splitter()
+            return self.llama_markdown_splitter()
         elif self.splitter_type == 'Recursive Splitter':
-            return self.recursive_splitter()
+            return self.lc_recursive_splitter()
         elif self.splitter_type == 'Character Splitter':
-            return self.character_splitter()
+            return self.lc_character_splitter()
         else:
             raise ValueError(f"Unsupported splitting function: {self.splitter_type}")
 
-    def markdown_header_splitter(self):
+    def lc_markdown_header_splitter(self):
         md_header_splitted_documents = []
         markdown_splitter = CustomMarkdownHeaderTextSplitter(
             headers_to_split_on=self.headers_md,
@@ -69,7 +58,7 @@ class LangchainDocumentSplitter:
         # st.write(md_header_splitted_documents)
         return md_header_splitted_documents
 
-    def recursive_splitter(self):
+    def lc_recursive_splitter(self):
         recursive_splitted_documents = []
         text_splitter = RecursiveCharacterTextSplitter(
             chunk_size=self.chunk_size,
@@ -85,7 +74,7 @@ class LangchainDocumentSplitter:
         # st.write(recursive_splitted_documents)
         return recursive_splitted_documents
 
-    def character_splitter(self):
+    def lc_character_splitter(self):
         character_splitted_documents = []
         text_splitter = CharacterTextSplitter(
             chunk_size=self.chunk_size,
@@ -100,8 +89,21 @@ class LangchainDocumentSplitter:
         # st.write(character_splitted_documents)
         return character_splitted_documents
     
+    def llama_markdown_splitter(self):
+        #documents = self.documents
+        #print(self.documents)
+        llama_documents = convert_to_llama_format(self.documents)
+        #print(llama_documents)
 
-class LangchainDocumentIndexer:
+        splitter = MarkdownNodeParser()
+        documents = splitter.get_nodes_from_documents(llama_documents)
+        lc_documents = convert_to_langchain_format(documents)
+        return lc_documents
+    
+    
+    
+
+class DocumentIndexer:
     def __init__(self, documents):
         self.documents = copy.deepcopy(documents)
         
@@ -120,7 +122,7 @@ class LangchainDocumentIndexer:
         return self.documents
 
 
-class LangchainDocumentProcessor:
+class DocumentProcessor:
     def __init__(self, documents):
         self.documents = copy.deepcopy(documents)
 
@@ -159,7 +161,7 @@ class LangchainDocumentProcessor:
         return filtered_documents
     
 
-class LangchainEmbedder:
+class DocumentEmbedder:
     def __init__(self, documents, model_type: str):
         self.documents = documents
         self.model_type = model_type
